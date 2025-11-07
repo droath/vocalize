@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Droath\Vocalize\Contracts;
 
+use Droath\Vocalize\Enums\Provider;
+
 /**
  * Text-to-Speech Provider Interface
  *
@@ -21,6 +23,11 @@ namespace Droath\Vocalize\Contracts;
  *     {
  *         // Call external API and return file path
  *         return 'path/to/audio.mp3';
+ *     }
+ *
+ *     public function getName(): Provider
+ *     {
+ *         return Provider::DEEPGRAM;
  *     }
  * }
  */
@@ -82,15 +89,18 @@ interface TextToSpeechProvider
     public function getCharacterLimit(): int;
 
     /**
-     * Get the provider's name
+     * Get the provider's enum identifier
      *
-     * Returns a unique identifier for this provider, used for caching,
-     * logging, and configuration lookups.
+     * Returns the Provider enum case identifying this provider. This enum
+     * provides type-safe provider identification throughout the package.
      *
-     * @return string The provider's unique name (e.g., 'deepgram', 'google')
+     * @return Provider The provider's enum identifier
      *
      * @example
-     * $name = $provider->getName(); // 'deepgram'
+     * $provider = Provider::DEEPGRAM;
+     * $name = $provider->getName(); // Provider::DEEPGRAM
+     * $displayName = $provider->getDisplayName(); // 'Deepgram'
+     * $stringValue = $provider->value; // 'deepgram'
      */
-    public function getName(): string;
+    public function getName(): Provider;
 }

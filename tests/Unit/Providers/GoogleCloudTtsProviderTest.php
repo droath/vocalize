@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Droath\Vocalize\Enums\Provider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Droath\Vocalize\Contracts\Response;
@@ -32,6 +33,9 @@ beforeEach(function () {
     // Clear cache before each test
     Cache::flush();
 
+    // Use local disk for tests
+    Config::set('vocalize.storage.disk', 'local');
+
     // Set up fake storage disk
     Storage::fake('local');
 });
@@ -50,11 +54,14 @@ test('implements TextToSpeechProvider interface', function () {
     expect($provider)->toBeInstanceOf(Droath\Vocalize\Contracts\TextToSpeechProvider::class);
 });
 
-test('getName returns google', function () {
+test('getName returns Provider::GOOGLE enum', function () {
     $httpClient = Mockery::mock(HttpClient::class);
     $provider = new GoogleCloudTtsProvider($httpClient);
 
-    expect($provider->getName())->toBe('google');
+    expect($provider->getName())
+        ->toBeInstanceOf(Provider::class)
+        ->toBe(Provider::GOOGLE)
+        ->and($provider->getName()->value)->toBe('google');
 });
 
 test('getCharacterLimit returns 5000', function () {

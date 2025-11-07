@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Droath\Vocalize\Services;
 
-use InvalidArgumentException;
+use Droath\Vocalize\Enums\Provider;
 use Droath\Vocalize\Jobs\SynthesizeTextJob;
 use Droath\Vocalize\Providers\DeepgramProvider;
-use Droath\Vocalize\Contracts\TextToSpeechProvider;
 use Droath\Vocalize\Providers\GoogleCloudTtsProvider;
 
 /**
@@ -21,7 +20,7 @@ use Droath\Vocalize\Providers\GoogleCloudTtsProvider;
  *
  * Supports a fluent interface for configuring synthesis requests:
  * - queue(array $context = []): Enable queued processing with optional context
- * - provider(string $name): Select TTS provider
+ * - provider(Provider|string $name): Select TTS provider (enum or string)
  *
  * Note: Quota checking is the caller's responsibility. If quota enforcement
  * is needed, call QuotaService::checkQuota() before synthesizing.
@@ -37,11 +36,19 @@ use Droath\Vocalize\Providers\GoogleCloudTtsProvider;
  * // With queuing and context
  * TextToSpeech::queue(['user_id' => $userId, 'tenant_id' => 5])->synthesize($longText);
  * @example
- * // Chaining multiple options
+ * // Chaining with enum provider
+ * TextToSpeech::provider(Provider::GOOGLE)->queue(['request_id' => 'abc123'])->synthesize($text);
+ * @example
+ * // Chaining with string provider (backward compatible)
  * TextToSpeech::provider('google')->queue(['request_id' => 'abc123'])->synthesize($text);
  */
 class TextToSpeechService
 {
+    /**
+     * @var \Droath\Vocalize\Contracts\TextToSpeechProvider
+     */
+    protected mixed $provider;
+
     /**
      * Whether to queue the next synthesis operation
      */
@@ -55,15 +62,17 @@ class TextToSpeechService
     /**
      * Create a new TextToSpeechService instance
      *
-     * @param TextToSpeechProvider $provider The TTS provider for synthesis
      * @param ChunkingService $chunkingService Service for text chunking
      * @param QuotaService $quotaService Service for quota enforcement (available via checkQuota method)
+     * @param ConfigService $configService Service for configuration access
      */
     public function __construct(
-        private TextToSpeechProvider $provider,
         private readonly ChunkingService $chunkingService,
-        private readonly QuotaService $quotaService
-    ) {}
+        private readonly QuotaService $quotaService,
+        private readonly ConfigService $configService
+    ) {
+        $this->provider($this->configService->getDefaultProvider());
+    }
 
     /**
      * Enable queued processing for the next synthesis operation
@@ -110,9 +119,6 @@ class TextToSpeechService
      * 1. Chunks text if it exceeds provider limits
      * 2. Processes each chunk through the provider (sync or async)
      * 3. Stores files and returns their paths (or dispatches a job)
-     *
-     * IMPORTANT: This method does NOT check quota. If quota enforcement is needed,
-     * the caller must explicitly call checkQuota() before synthesizing.
      *
      * After synthesis, the internal state is automatically reset to prevent leakage
      * between calls.
@@ -216,21 +222,19 @@ class TextToSpeechService
      * Allows runtime provider selection for flexibility. This enables the
      * facade to chain provider switching with synthesis calls.
      *
-     * @param string $name Provider name (deepgram, google)
+     * @param Provider $name Provider enum (DEEPGRAM or GOOGLE)
      *
      * @return self Returns the service instance for method chaining
      *
-     * @throws InvalidArgumentException If the provider name is unknown
-     *
      * @example
-     * TextToSpeech::provider('google')->synthesize('Hello');
+     * TextToSpeech::provider(Provider::GOOGLE)->synthesize('Hello');
      */
-    public function provider(string $name): self
+    public function provider(Provider $name): self
     {
+        // Use enum cases for type-safe provider instantiation
         $this->provider = match ($name) {
-            'deepgram' => app(DeepgramProvider::class),
-            'google' => app(GoogleCloudTtsProvider::class),
-            default => throw new InvalidArgumentException("Unknown TTS provider: $name"),
+            Provider::DEEPGRAM => app(DeepgramProvider::class),
+            Provider::GOOGLE => app(GoogleCloudTtsProvider::class),
         };
 
         return $this;
@@ -245,8 +249,8 @@ class TextToSpeechService
      */
     protected function prepareTextChunks(string $text): array
     {
-        $characterLimit = $this->provider->getCharacterLimit();
         $textLength = mb_strlen($text);
+        $characterLimit = $this->provider->getCharacterLimit();
 
         if ($textLength <= $characterLimit) {
             return [$text];

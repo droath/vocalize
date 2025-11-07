@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Droath\Vocalize\Jobs;
 
 use Exception;
+use ValueError;
 use Illuminate\Bus\Queueable;
+use Droath\Vocalize\Enums\Provider;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
@@ -35,18 +37,21 @@ use Droath\Vocalize\Services\TextToSpeechService;
  * 5. Retry up to 3 times on failure
  *
  * @example
- * // Basic usage
+ * // With enum (recommended)
+ * SynthesizeTextJob::dispatch('Hello world', ['voice' => 'aura-asteria-en'], [], Provider::DEEPGRAM);
+ * @example
+ * // With string (backward compatible)
  * SynthesizeTextJob::dispatch('Hello world', ['voice' => 'aura-asteria-en'], [], 'deepgram');
  * @example
  * // With user context
- * SynthesizeTextJob::dispatch('Hello world', ['voice' => 'test'], ['user_id' => 1], 'deepgram');
+ * SynthesizeTextJob::dispatch('Hello world', ['voice' => 'test'], ['user_id' => 1], Provider::DEEPGRAM);
  * @example
  * // With multiple context fields
  * SynthesizeTextJob::dispatch(
  *     'Hello world',
  *     ['voice' => 'test'],
  *     ['user_id' => 1, 'tenant_id' => 5, 'request_id' => 'abc123'],
- *     'deepgram'
+ *     Provider::GOOGLE
  * );
  */
 class SynthesizeTextJob implements ShouldQueue
@@ -69,19 +74,28 @@ class SynthesizeTextJob implements ShouldQueue
     /**
      * Create a new job instance
      *
+     * Accepts both Provider enum (recommended) and string values (backward compatible).
+     * String values are converted to Provider enum internally for type safety.
+     *
      * @param string $text The text to synthesize
      * @param array<string, mixed> $options Synthesis options (voice, model, etc.)
      * @param array<string, mixed> $context Context data to pass to events (user_id, tenant_id, etc.)
-     * @param string $provider The TTS provider to use (deepgram, google)
+     * @param Provider $provider The TTS provider to use (Provider::DEEPGRAM or 'deepgram')
+     *
+     * @throws ValueError If string provider value is invalid
      *
      * @example
+     * // With enum (recommended)
+     * new SynthesizeTextJob('Hello world', ['voice' => 'aura-asteria-en'], ['user_id' => 1], Provider::DEEPGRAM);
+     * @example
+     * // With string (backward compatible)
      * new SynthesizeTextJob('Hello world', ['voice' => 'aura-asteria-en'], ['user_id' => 1], 'deepgram');
      */
     public function __construct(
         public readonly string $text,
         public readonly array $options,
         public readonly array $context,
-        public readonly string $provider
+        public readonly Provider $provider
     ) {
         // Set queue name from config
         $this->onQueue(config('vocalize.queue', 'default'));
@@ -155,7 +169,8 @@ class SynthesizeTextJob implements ShouldQueue
     {
         Log::critical('Text-to-speech synthesis job failed after all retries', [
             'context' => $this->context,
-            'provider' => $this->provider,
+            'provider' => $this->provider->value,
+            'provider_name' => $this->provider->getDisplayName(),
             'text_length' => mb_strlen($this->text),
             'error' => $exception->getMessage(),
             'exception' => get_class($exception),

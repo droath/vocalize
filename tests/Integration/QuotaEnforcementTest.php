@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Droath\Vocalize\Enums\Provider;
 use Droath\Vocalize\Facades\Vocalize;
 use Droath\Vocalize\Contracts\Response;
 use Illuminate\Support\Facades\Storage;
@@ -10,6 +11,7 @@ use Droath\Vocalize\Exceptions\StorageQuotaExceededException;
 
 describe('Quota Enforcement Integration', function () {
     beforeEach(function () {
+        Config::set('vocalize.storage.disk', 'local');
         Storage::fake('local');
 
         // Set a low quota for testing (1MB)
@@ -44,7 +46,7 @@ describe('Quota Enforcement Integration', function () {
             ->andReturn($mockResponse);
 
         // Act: Synthesize without checking quota first
-        $result = Vocalize::synthesize('This will succeed without quota check');
+        $result = Vocalize::provider(Provider::DEEPGRAM)->synthesize('This will succeed without quota check');
 
         // Assert: Synthesis succeeded (quota not checked automatically)
         expect($result)->toBeString();
@@ -58,7 +60,7 @@ describe('Quota Enforcement Integration', function () {
         // Total: ~1.8MB, exceeds 1MB quota
 
         // Act & Assert: Explicit quota check should throw exception
-        expect(fn () => Vocalize::checkQuota(1, 50000))
+        expect(fn () => Vocalize::provider(Provider::DEEPGRAM)->checkQuota(1, 50000))
             ->toThrow(StorageQuotaExceededException::class);
     });
 
@@ -69,7 +71,7 @@ describe('Quota Enforcement Integration', function () {
         // Total: 100KB, well under 1MB quota
 
         // Explicit quota check should pass
-        Vocalize::checkQuota(1, 50000);
+        Vocalize::provider(Provider::DEEPGRAM)->checkQuota(1, 50000);
 
         // Mock provider response
         $mockResponse = Mockery::mock(Response::class);
@@ -83,7 +85,7 @@ describe('Quota Enforcement Integration', function () {
             ->andReturn($mockResponse);
 
         // Act: Synthesis should succeed
-        $result = Vocalize::synthesize('This should succeed');
+        $result = Vocalize::provider(Provider::DEEPGRAM)->synthesize('This should succeed');
 
         // Assert: File was created (single chunk returns string)
         expect($result)->toBeString();
@@ -96,11 +98,11 @@ describe('Quota Enforcement Integration', function () {
         Storage::disk('local')->put('tts/1/2024-01-01/large.mp3', $largeContent);
 
         // User 1 quota check should pass (900KB < 1MB)
-        expect(fn () => Vocalize::checkQuota(1, 50000))
+        expect(fn () => Vocalize::provider(Provider::DEEPGRAM)->checkQuota(1, 50000))
             ->not->toThrow(StorageQuotaExceededException::class);
 
         // User 2 has no files, quota check should definitely pass
-        expect(fn () => Vocalize::checkQuota(2, 50000))
+        expect(fn () => Vocalize::provider(Provider::DEEPGRAM)->checkQuota(2, 50000))
             ->not->toThrow(StorageQuotaExceededException::class);
     });
 
@@ -114,7 +116,7 @@ describe('Quota Enforcement Integration', function () {
 
         try {
             // Act: Check quota
-            Vocalize::checkQuota(1, 1000);
+            Vocalize::provider(Provider::DEEPGRAM)->checkQuota(1, 1000);
             $this->fail('Expected StorageQuotaExceededException to be thrown');
         } catch (StorageQuotaExceededException $e) {
             // Assert: Exception contains usage information
@@ -147,7 +149,7 @@ describe('Quota Enforcement Integration', function () {
         $estimatedSize = 100 * 1024; // 100KB
 
         try {
-            Vocalize::checkQuota($userId, $estimatedSize);
+            Vocalize::provider(Provider::DEEPGRAM)->checkQuota($userId, $estimatedSize);
             $quotaCheckPassed = true;
         } catch (StorageQuotaExceededException $e) {
             $quotaCheckPassed = false;
@@ -155,7 +157,7 @@ describe('Quota Enforcement Integration', function () {
 
         // Only synthesize if quota check passed
         if ($quotaCheckPassed) {
-            $result = Vocalize::synthesize('Some text');
+            $result = Vocalize::provider(Provider::DEEPGRAM)->synthesize('Some text');
             expect($result)->toBeString();
         }
 

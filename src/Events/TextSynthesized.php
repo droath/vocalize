@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Droath\Vocalize\Events;
 
+use Droath\Vocalize\Enums\Provider;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Foundation\Events\Dispatchable;
 
@@ -28,6 +29,8 @@ use Illuminate\Foundation\Events\Dispatchable;
  *     Log::info("Synthesis completed", [
  *         'user_id' => $userId,
  *         'tenant_id' => $tenantId,
+ *         'provider' => $event->provider->value, // 'deepgram' or 'google'
+ *         'provider_name' => $event->provider->getDisplayName(), // 'Deepgram' or 'Google Cloud TTS'
  *         'file_count' => count($event->fileUrls)
  *     ]);
  *     // Update Livewire component, send notification, etc.
@@ -43,16 +46,17 @@ class TextSynthesized
      *
      * @param array<string, mixed> $context Context data for the synthesis operation (e.g., user_id, tenant_id, request_id)
      * @param array<int, string> $fileUrls Array of generated audio file URLs/paths
-     * @param string $provider The TTS provider used (deepgram, google)
+     * @param Provider $provider The TTS provider used (Provider::DEEPGRAM, Provider::GOOGLE)
      * @param array<string, mixed> $options The synthesis options used (voice, model, etc.)
      * @param int $totalSize Total size of all generated files in bytes
      * @param float $processingTime Time taken to process synthesis in seconds
      *
      * @example
+     * // With Provider enum
      * new TextSynthesized(
      *     context: ['user_id' => 1, 'tenant_id' => 5, 'request_id' => 'abc-123'],
      *     fileUrls: ['tts/1/2024-01-01/abc.mp3', 'tts/1/2024-01-01/def.mp3'],
-     *     provider: 'deepgram',
+     *     provider: Provider::DEEPGRAM,
      *     options: ['voice' => 'aura-asteria-en'],
      *     totalSize: 204800,
      *     processingTime: 3.5
@@ -61,6 +65,7 @@ class TextSynthesized
      * // Extracting data in a listener
      * Event::listen(TextSynthesized::class, function ($event) {
      *     $userId = $event->context['user_id'] ?? null;
+     *     $providerName = $event->provider->getDisplayName(); // 'Deepgram'
      *     if ($userId) {
      *         // Update user's synthesis history
      *     }
@@ -69,7 +74,7 @@ class TextSynthesized
     public function __construct(
         public readonly array $context,
         public readonly array $fileUrls,
-        public readonly string $provider,
+        public readonly Provider $provider,
         public readonly array $options,
         public readonly int $totalSize,
         public readonly float $processingTime

@@ -15,6 +15,7 @@ beforeEach(function () {
     ]);
 
     // Create a fake storage disk
+    Config::set('vocalize.storage.disk', 'local');
     Storage::fake('local');
 });
 

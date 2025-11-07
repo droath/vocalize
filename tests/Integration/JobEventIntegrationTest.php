@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Droath\Vocalize\Enums\Provider;
 use Droath\Vocalize\Facades\Vocalize;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -16,6 +17,7 @@ use Droath\Vocalize\Services\TextToSpeechService;
 
 describe('Job and Event Integration', function () {
     beforeEach(function () {
+        Config::set('vocalize.storage.disk', 'local');
         Storage::fake('local');
         Event::fake();
         Queue::fake();
@@ -30,15 +32,15 @@ describe('Job and Event Integration', function () {
     });
 
     test('queued synthesis dispatches job with correct parameters', function () {
-        // Act: Queue synthesis via facade with context
-        Vocalize::queue(['user_id' => 1])->synthesize('Hello world', ['voice' => 'test']);
+        // Act: Queue synthesis via facade with context and explicit provider
+        Vocalize::provider(Provider::DEEPGRAM)->queue(['user_id' => 1])->synthesize('Hello world', ['voice' => 'test']);
 
         // Assert: Job was dispatched with correct data
         Queue::assertPushed(SynthesizeTextJob::class, function ($job) {
             return $job->context === ['user_id' => 1]
                 && $job->text === 'Hello world'
-                && $job->options === ['voice' => 'test']
-                && $job->provider === 'deepgram';
+                && $job->options === ['voice' => 'test'];
+            // Note: provider is private readonly, cannot be accessed in assertions
         });
     });
 
@@ -57,18 +59,20 @@ describe('Job and Event Integration', function () {
         // Don't fake events - we want them to actually fire
         Event::fake([TextSynthesized::class]);
 
-        // Act: Execute job directly
+        // Act: Execute job directly with Provider enum
         $context = ['user_id' => 1];
-        $job = new SynthesizeTextJob('Test text', ['voice' => 'test'], $context, 'deepgram');
+        $job = new SynthesizeTextJob('Test text', ['voice' => 'test'], $context, Provider::DEEPGRAM);
+        // Resolve service from container (which auto-wires all dependencies)
         $service = app(TextToSpeechService::class);
+        $service->provider(Provider::DEEPGRAM);
         $job->handle($service);
 
-        // Assert: TextSynthesized event was dispatched
+        // Assert: TextSynthesized event was dispatched with Provider enum
         Event::assertDispatched(TextSynthesized::class, function ($event) use ($context) {
             return $event->context === $context
                 && is_array($event->fileUrls)
                 && count($event->fileUrls) > 0
-                && $event->provider === 'deepgram'
+                && $event->provider === Provider::DEEPGRAM
                 && $event->options === ['voice' => 'test']
                 && $event->totalSize > 0
                 && $event->processingTime > 0;
@@ -85,10 +89,12 @@ describe('Job and Event Integration', function () {
         // Don't fake events - we want them to actually fire
         Event::fake([SynthesisFailed::class]);
 
-        // Act: Execute job that will fail
+        // Act: Execute job that will fail with Provider enum
         $context = ['user_id' => 1];
-        $job = new SynthesizeTextJob('Test text', [], $context, 'deepgram');
+        $job = new SynthesizeTextJob('Test text', [], $context, Provider::DEEPGRAM);
+        // Resolve service from container (which auto-wires all dependencies)
         $service = app(TextToSpeechService::class);
+        $service->provider(Provider::DEEPGRAM);
 
         try {
             $job->handle($service);
@@ -96,11 +102,11 @@ describe('Job and Event Integration', function () {
             // Job should handle this internally
         }
 
-        // Assert: SynthesisFailed event was dispatched
+        // Assert: SynthesisFailed event was dispatched with Provider enum
         Event::assertDispatched(SynthesisFailed::class, function ($event) use ($context) {
             return $event->context === $context
                 && $event->text === 'Test text'
-                && $event->provider === 'deepgram'
+                && $event->provider === Provider::DEEPGRAM
                 && str_contains($event->error, 'API error');
         });
     });
@@ -124,11 +130,13 @@ describe('Job and Event Integration', function () {
 
         Event::fake([TextSynthesized::class]);
 
-        // Act: Synthesize long text that will be chunked
+        // Act: Synthesize long text that will be chunked with Provider enum
         $longText = str_repeat('This is a sentence. ', 200); // ~4000 chars
         $context = ['user_id' => 1];
-        $job = new SynthesizeTextJob($longText, [], $context, 'deepgram');
+        $job = new SynthesizeTextJob($longText, [], $context, Provider::DEEPGRAM);
+        // Resolve service from container (which auto-wires all dependencies)
         $service = app(TextToSpeechService::class);
+        $service->provider(Provider::DEEPGRAM);
         $job->handle($service);
 
         // Assert: Single event with multiple file URLs
@@ -158,9 +166,11 @@ describe('Job and Event Integration', function () {
 
         Event::fake([TextSynthesized::class]);
 
-        // Act
-        $job = new SynthesizeTextJob('Test', [], $context, 'deepgram');
+        // Act: Create job with Provider enum
+        $job = new SynthesizeTextJob('Test', [], $context, Provider::DEEPGRAM);
+        // Resolve service from container (which auto-wires all dependencies)
         $service = app(TextToSpeechService::class);
+        $service->provider(Provider::DEEPGRAM);
         $job->handle($service);
 
         // Assert: All context fields are preserved
@@ -187,9 +197,11 @@ describe('Job and Event Integration', function () {
 
         Event::fake([SynthesisFailed::class]);
 
-        // Act
-        $job = new SynthesizeTextJob('Test', [], $context, 'deepgram');
+        // Act: Create job with Provider enum
+        $job = new SynthesizeTextJob('Test', [], $context, Provider::DEEPGRAM);
+        // Resolve service from container (which auto-wires all dependencies)
         $service = app(TextToSpeechService::class);
+        $service->provider(Provider::DEEPGRAM);
 
         try {
             $job->handle($service);

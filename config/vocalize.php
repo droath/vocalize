@@ -10,7 +10,12 @@ return [
     |
     | This option controls the default TTS provider that will be used for
     | synthesizing text. You can set this to any of the supported providers.
-    | Supported: "deepgram", "google"
+    |
+    | Internally, string values are converted to the Provider enum for type-safe
+    | provider identification. The package uses Provider::DEEPGRAM and
+    | Provider::GOOGLE enum cases for provider selection.
+    |
+    | Supported values: "deepgram", "google"
     |
     */
     'default' => env('VOCALIZE_PROVIDER', 'deepgram'),
@@ -73,8 +78,8 @@ return [
     |
     */
     'storage' => [
-        'disk' => env('VOCALIZE_STORAGE_DISK', 'local'),
         'path' => env('VOCALIZE_STORAGE_PATH', 'tts'),
+        'disk' => env('VOCALIZE_STORAGE_DISK', 'public'),
         'quota_mb' => env('VOCALIZE_STORAGE_QUOTA_MB', 1000),
     ],
 

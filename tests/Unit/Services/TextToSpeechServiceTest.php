@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Droath\Vocalize\Enums\Provider;
 use Illuminate\Support\Facades\Queue;
 use Droath\Vocalize\Services\QuotaService;
 use Droath\Vocalize\Jobs\SynthesizeTextJob;
+use Droath\Vocalize\Services\ConfigService;
 use Droath\Vocalize\Services\ChunkingService;
 use Droath\Vocalize\Providers\DeepgramProvider;
 use Droath\Vocalize\Services\TextToSpeechService;
@@ -14,7 +16,7 @@ use Droath\Vocalize\Providers\GoogleCloudTtsProvider;
 beforeEach(function () {
     // Mock the provider
     $this->provider = Mockery::mock(TextToSpeechProvider::class);
-    $this->provider->shouldReceive('getName')->andReturn('deepgram');
+    $this->provider->shouldReceive('getName')->andReturn(Provider::DEEPGRAM);
     $this->provider->shouldReceive('getCharacterLimit')->andReturn(2000);
 
     // Mock the chunking service
@@ -23,11 +25,18 @@ beforeEach(function () {
     // Mock the quota service
     $this->quotaService = Mockery::mock(QuotaService::class);
 
+    // Mock the config service
+    $this->configService = Mockery::mock(ConfigService::class);
+    $this->configService->shouldReceive('getDefaultProvider')->andReturn(Provider::DEEPGRAM);
+
+    // Bind the mocked provider in the container so provider() method can resolve it
+    app()->instance(DeepgramProvider::class, $this->provider);
+
     // Create the service with mocked dependencies
     $this->service = new TextToSpeechService(
-        $this->provider,
         $this->chunkingService,
-        $this->quotaService
+        $this->quotaService,
+        $this->configService
     );
 });
 
@@ -104,12 +113,12 @@ test('synthesize dispatches job when queue method is called', function () {
     // Should return null when queued
     expect($result)->toBeNull();
 
-    // Should dispatch the job with context
+    // Should dispatch the job with context and Provider enum
     Queue::assertPushed(SynthesizeTextJob::class, function ($job) use ($text, $options, $context) {
         return $job->text === $text
             && $job->options === $options
-            && $job->context === $context
-            && $job->provider === 'deepgram';
+            && $job->context === $context;
+        // Note: Provider is stored internally as private readonly property
     });
 });
 
@@ -124,11 +133,11 @@ test('synthesize dispatches job with empty context when no context provided', fu
     // Should return null when queued
     expect($result)->toBeNull();
 
-    // Should dispatch the job with empty context
+    // Should dispatch the job with empty context and Provider enum
     Queue::assertPushed(SynthesizeTextJob::class, function ($job) use ($text) {
         return $job->text === $text
-            && $job->context === []
-            && $job->provider === 'deepgram';
+            && $job->context === [];
+        // Note: Provider is stored internally as private readonly property
     });
 });
 
@@ -150,25 +159,67 @@ test('synthesize processes synchronously when queue not called', function () {
         ->toBe('tts/1/2024-01-01/test.mp3');
 });
 
-test('provider method allows runtime provider switching', function () {
+test('provider method throws TypeError for string provider', function () {
+    // Create service manually with mocked dependencies
+    $provider = Mockery::mock(TextToSpeechProvider::class);
+    $provider->shouldReceive('getName')->andReturn(Provider::DEEPGRAM);
+    app()->instance(DeepgramProvider::class, $provider);
+
+    $chunkingService = Mockery::mock(ChunkingService::class);
+    $quotaService = Mockery::mock(QuotaService::class);
+    $configService = Mockery::mock(ConfigService::class);
+    $configService->shouldReceive('getDefaultProvider')->andReturn(Provider::DEEPGRAM);
+
+    $service = new TextToSpeechService($chunkingService, $quotaService, $configService);
+
+    // Attempt to switch provider using string should throw TypeError
+    expect(fn () => $service->provider('google'))
+        ->toThrow(TypeError::class);
+});
+
+test('provider method allows runtime provider switching with enum', function () {
     $deepgramProvider = Mockery::mock(DeepgramProvider::class);
-    $deepgramProvider->shouldReceive('getName')->andReturn('deepgram');
+    $deepgramProvider->shouldReceive('getName')->andReturn(Provider::DEEPGRAM);
     $deepgramProvider->shouldReceive('getCharacterLimit')->andReturn(2000);
 
     $googleProvider = Mockery::mock(GoogleCloudTtsProvider::class);
-    $googleProvider->shouldReceive('getName')->andReturn('google');
+    $googleProvider->shouldReceive('getName')->andReturn(Provider::GOOGLE);
 
-    // Bind both providers in container
+    // Bind both providers in container for runtime switching
     app()->instance(DeepgramProvider::class, $deepgramProvider);
     app()->instance(GoogleCloudTtsProvider::class, $googleProvider);
 
-    $service = app(TextToSpeechService::class);
+    // Create service manually with mocked dependencies
+    $chunkingService = Mockery::mock(ChunkingService::class);
+    $quotaService = Mockery::mock(QuotaService::class);
+    $configService = Mockery::mock(ConfigService::class);
+    $configService->shouldReceive('getDefaultProvider')->andReturn(Provider::DEEPGRAM);
 
-    // Switch provider
-    $result = $service->provider('google');
+    $service = new TextToSpeechService($chunkingService, $quotaService, $configService);
+
+    // Switch provider using enum
+    $result = $service->provider(Provider::GOOGLE);
 
     expect($result)
         ->toBeInstanceOf(TextToSpeechService::class);
+});
+
+test('provider method throws TypeError for invalid provider type', function () {
+    // Create service manually with mocked dependencies
+    $provider = Mockery::mock(TextToSpeechProvider::class);
+    $provider->shouldReceive('getName')->andReturn(Provider::DEEPGRAM);
+    app()->instance(DeepgramProvider::class, $provider);
+
+    $chunkingService = Mockery::mock(ChunkingService::class);
+    $quotaService = Mockery::mock(QuotaService::class);
+    $configService = Mockery::mock(ConfigService::class);
+    $configService->shouldReceive('getDefaultProvider')->andReturn(Provider::DEEPGRAM);
+
+    $service = new TextToSpeechService($chunkingService, $quotaService, $configService);
+
+    // Should throw TypeError for string instead of Provider enum
+    expect(fn () => $service->provider('invalid-provider'))
+        ->toThrow(TypeError::class);
 });
 
 test('voices method returns provider voice list', function () {

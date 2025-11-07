@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Droath\Vocalize\Enums\Provider;
 use Droath\Vocalize\Facades\Vocalize;
 use Droath\Vocalize\Contracts\Response;
 use Illuminate\Support\Facades\Storage;
@@ -9,6 +10,7 @@ use Droath\Vocalize\Contracts\HttpClient;
 
 describe('Provider Switching Integration', function () {
     beforeEach(function () {
+        Config::set('vocalize.storage.disk', 'local');
         Storage::fake('local');
 
         // Mock HTTP client
@@ -20,8 +22,8 @@ describe('Provider Switching Integration', function () {
         Mockery::close();
     });
 
-    test('default provider synthesis works end-to-end', function () {
-        // Arrange: Mock response for Deepgram (default)
+    test('explicit provider synthesis works end-to-end', function () {
+        // Arrange: Mock response for Deepgram
         $mockResponse = Mockery::mock(Response::class);
         $mockResponse->shouldReceive('isSuccessful')->andReturn(true);
         $mockResponse->shouldReceive('getStatusCode')->andReturn(200);
@@ -32,8 +34,8 @@ describe('Provider Switching Integration', function () {
             ->once()
             ->andReturn($mockResponse);
 
-        // Act: Synthesis with default provider
-        $result = Vocalize::synthesize('Hello from Deepgram');
+        // Act: Synthesis with explicit provider
+        $result = Vocalize::provider(Provider::DEEPGRAM)->synthesize('Hello from Deepgram');
 
         // Assert: Synthesis succeeded (single chunk returns string)
         expect($result)->toBeString();
@@ -57,7 +59,7 @@ describe('Provider Switching Integration', function () {
             ->once()
             ->andReturn($mockResponse);
 
-        $result1 = Vocalize::synthesize($textUnder2000);
+        $result1 = Vocalize::provider(Provider::DEEPGRAM)->synthesize($textUnder2000);
         expect($result1)->toBeString(); // Single chunk
 
         // For text over limit: multiple chunks
@@ -71,7 +73,7 @@ describe('Provider Switching Integration', function () {
             ->twice()
             ->andReturn($mockResponse, $mockResponse2);
 
-        $result2 = Vocalize::synthesize($textOver2000);
+        $result2 = Vocalize::provider(Provider::DEEPGRAM)->synthesize($textOver2000);
         expect($result2)->toBeArray(); // Multiple chunks
         expect(count($result2))->toBeGreaterThan(1);
     });
@@ -90,9 +92,9 @@ describe('Provider Switching Integration', function () {
             ->once() // Should only call API once due to caching
             ->andReturn($mockResponse);
 
-        // Act: Get voices multiple times
-        $voices1 = Vocalize::voices();
-        $voices2 = Vocalize::voices();
+        // Act: Get voices multiple times with explicit provider
+        $voices1 = Vocalize::provider(Provider::DEEPGRAM)->voices();
+        $voices2 = Vocalize::provider(Provider::DEEPGRAM)->voices();
 
         // Assert: Both calls succeeded and returned same data
         expect($voices1)->toBeArray();

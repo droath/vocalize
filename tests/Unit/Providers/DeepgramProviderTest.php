@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Droath\Vocalize\Enums\Provider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Droath\Vocalize\Contracts\Response;
@@ -15,6 +16,7 @@ beforeEach(function () {
     Config::set('vocalize.providers.deepgram.key', 'test-api-key');
     Config::set('vocalize.providers.deepgram.endpoint', 'https://api.deepgram.com/v1/speak');
     Config::set('vocalize.cache.voice_list_ttl', 10080); // 7 days in minutes
+    Config::set('vocalize.storage.disk', 'local'); // Use local disk for tests
 
     // Clear cache before each test
     Cache::flush();
@@ -30,11 +32,14 @@ test('implements TextToSpeechProvider interface', function () {
     expect($provider)->toBeInstanceOf(Droath\Vocalize\Contracts\TextToSpeechProvider::class);
 });
 
-test('getName returns deepgram', function () {
+test('getName returns Provider::DEEPGRAM enum', function () {
     $httpClient = Mockery::mock(HttpClient::class);
     $provider = new DeepgramProvider($httpClient);
 
-    expect($provider->getName())->toBe('deepgram');
+    expect($provider->getName())
+        ->toBeInstanceOf(Provider::class)
+        ->toBe(Provider::DEEPGRAM)
+        ->and($provider->getName()->value)->toBe('deepgram');
 });
 
 test('getCharacterLimit returns 2000', function () {

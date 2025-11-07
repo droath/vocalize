@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Droath\Vocalize\Enums\Provider;
 use Droath\Vocalize\Facades\Vocalize;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -12,6 +13,7 @@ use Droath\Vocalize\Contracts\HttpClient;
 describe('End-to-End Synthesis Workflow', function () {
     beforeEach(function () {
         // Setup test environment
+        Config::set('vocalize.storage.disk', 'local');
         Storage::fake('local');
         Cache::flush();
         Event::fake();
@@ -37,9 +39,9 @@ describe('End-to-End Synthesis Workflow', function () {
             ->once()
             ->andReturn($mockResponse);
 
-        // Act: Synthesize text using facade
+        // Act: Synthesize text using facade with explicit provider
         $text = 'Hello world, this is a test.';
-        $result = Vocalize::synthesize($text);
+        $result = Vocalize::provider(Provider::DEEPGRAM)->synthesize($text);
 
         // Assert: Verify file was stored (single chunk returns string)
         expect($result)->toBeString();
@@ -74,8 +76,8 @@ describe('End-to-End Synthesis Workflow', function () {
             ->twice()
             ->andReturn($mockResponse1, $mockResponse2);
 
-        // Act: Synthesize long text
-        $result = Vocalize::synthesize($longText);
+        // Act: Synthesize long text with explicit provider
+        $result = Vocalize::provider(Provider::DEEPGRAM)->synthesize($longText);
 
         // Assert: Verify multiple chunks were processed (returns array)
         expect($result)
@@ -109,10 +111,10 @@ describe('End-to-End Synthesis Workflow', function () {
             ->once()
             ->andReturn($mockResponse);
 
-        // Act: Call getVoices multiple times
-        $voices1 = Vocalize::voices();
-        $voices2 = Vocalize::voices();
-        $voices3 = Vocalize::voices();
+        // Act: Call getVoices multiple times with explicit provider
+        $voices1 = Vocalize::provider(Provider::DEEPGRAM)->voices();
+        $voices2 = Vocalize::provider(Provider::DEEPGRAM)->voices();
+        $voices3 = Vocalize::provider(Provider::DEEPGRAM)->voices();
 
         // Assert: All calls return same data
         expect($voices1)
@@ -139,7 +141,7 @@ describe('End-to-End Synthesis Workflow', function () {
         // This should succeed (900KB + 200KB = 1.1MB, slightly over but might pass)
         // Actually, let's make it fail to test quota properly
         try {
-            Vocalize::checkQuota($userId, 200 * 1024);
+            Vocalize::provider(Provider::DEEPGRAM)->checkQuota($userId, 200 * 1024);
             // If we get here, quota check passed, which is fine for this test
             $quotaCheckPassed = true;
         } catch (Droath\Vocalize\Exceptions\StorageQuotaExceededException $e) {

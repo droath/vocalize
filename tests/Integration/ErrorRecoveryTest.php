@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Droath\Vocalize\Enums\Provider;
 use Droath\Vocalize\Facades\Vocalize;
 use Droath\Vocalize\Contracts\Response;
 use Illuminate\Support\Facades\Storage;
@@ -10,6 +11,7 @@ use Droath\Vocalize\Exceptions\ProviderException;
 
 describe('Error Recovery Workflow', function () {
     beforeEach(function () {
+        Config::set('vocalize.storage.disk', 'local');
         Storage::fake('local');
 
         // Mock HTTP client
@@ -33,8 +35,8 @@ describe('Error Recovery Workflow', function () {
             ->once()
             ->andReturn($mockResponse);
 
-        // Act & Assert: Should throw ProviderException
-        expect(fn () => Vocalize::synthesize('Test'))
+        // Act & Assert: Should throw ProviderException with explicit provider
+        expect(fn () => Vocalize::provider(Provider::DEEPGRAM)->synthesize('Test'))
             ->toThrow(ProviderException::class);
 
         // Verify no files were created or minimal files exist
@@ -49,8 +51,8 @@ describe('Error Recovery Workflow', function () {
             ->once()
             ->andThrow(new Exception('Connection timeout'));
 
-        // Act & Assert: Exception should be caught and wrapped
-        expect(fn () => Vocalize::synthesize('Test'))
+        // Act & Assert: Exception should be caught and wrapped with explicit provider
+        expect(fn () => Vocalize::provider(Provider::DEEPGRAM)->synthesize('Test'))
             ->toThrow(Exception::class);
     });
 
@@ -68,7 +70,7 @@ describe('Error Recovery Workflow', function () {
 
         // Act & Assert: Should throw ProviderException with character limit message
         try {
-            Vocalize::synthesize(str_repeat('x', 3000));
+            Vocalize::provider(Provider::DEEPGRAM)->synthesize(str_repeat('x', 3000));
             $this->fail('Expected ProviderException');
         } catch (ProviderException $e) {
             expect($e->getMessage())->toContain('Character limit exceeded');
@@ -76,8 +78,8 @@ describe('Error Recovery Workflow', function () {
     });
 
     test('handles invalid provider configuration gracefully', function () {
-        // Act & Assert: Invalid provider name should throw exception
+        // Act & Assert: Invalid provider name should throw TypeError (provider method requires Provider enum)
         expect(fn () => Vocalize::provider('invalid-provider')->synthesize('Test'))
-            ->toThrow(Exception::class);
+            ->toThrow(TypeError::class);
     });
 })->group('integration', 'error-handling');

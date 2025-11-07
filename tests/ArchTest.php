@@ -28,7 +28,8 @@ arch('classes and interfaces follow PSR-4 namespace structure')
     ->ignoring('Droath\Vocalize\Contracts\Response')
     ->ignoring('Droath\Vocalize\Contracts\HttpClient')
     ->ignoring('Droath\Vocalize\Contracts\TextToSpeechProvider')
-    ->ignoring('Droath\Vocalize\Contracts\ChunkingStrategy');
+    ->ignoring('Droath\Vocalize\Contracts\ChunkingStrategy')
+    ->ignoring('Droath\Vocalize\Enums\Provider');
 
 arch('exceptions extend base Exception class')
     ->expect('Droath\Vocalize\Exceptions')

@@ -26,6 +26,9 @@ class TestCase extends Orchestra
         // Use array cache driver to avoid database cache table requirement
         config()->set('cache.default', 'array');
 
+        // Set default vocalize provider for testing
+        config()->set('vocalize.default', 'deepgram');
+
         /*
          foreach (\Illuminate\Support\Facades\File::allFiles(__DIR__ . '/../database/migrations') as $migration) {
             (include $migration->getRealPath())->up();

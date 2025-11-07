@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Droath\Vocalize\Enums\Provider;
 use Droath\Vocalize\Facades\Vocalize;
 use Droath\Vocalize\Contracts\Response;
 use Illuminate\Support\Facades\Storage;
@@ -10,6 +11,7 @@ use Droath\Vocalize\Services\TextToSpeechService;
 
 describe('Facade API Integration', function () {
     beforeEach(function () {
+        Config::set('vocalize.storage.disk', 'local');
         Storage::fake('local');
 
         // Mock HTTP client for provider API calls
@@ -47,12 +49,13 @@ describe('Facade API Integration', function () {
         Storage::disk('local')->put('tts/1/2024-01-01/file2.mp3', str_repeat('x', 2000));
 
         // This should not throw exception as we're under quota
-        expect(fn () => Vocalize::checkQuota(1, 1000))
+        expect(fn () => Vocalize::provider(Provider::DEEPGRAM)->checkQuota(1, 1000))
             ->not->toThrow(Exception::class);
     });
 
-    test('facade accessor returns TextToSpeechService instance', function () {
-        $service = Vocalize::getFacadeRoot();
+    test('facade can create service with explicit provider', function () {
+        // Facade requires explicit provider, no default service
+        $service = Vocalize::provider(Provider::DEEPGRAM);
 
         expect($service)->toBeInstanceOf(TextToSpeechService::class);
     });
@@ -74,8 +77,8 @@ describe('Facade API Integration', function () {
             ->once()
             ->andReturn($mockResponse);
 
-        // Act: Get voices via facade
-        $voices = Vocalize::voices();
+        // Act: Get voices via facade with explicit provider
+        $voices = Vocalize::provider(Provider::DEEPGRAM)->voices();
 
         // Assert: Returns array of voices
         expect($voices)->toBeArray();
@@ -85,8 +88,8 @@ describe('Facade API Integration', function () {
         // Mock Queue to verify job is dispatched with context
         Queue::fake();
 
-        // Act: Use facade to queue with context
-        Vocalize::queue(['user_id' => 1, 'tenant_id' => 5])->synthesize('Test text');
+        // Act: Use facade to queue with context and explicit provider
+        Vocalize::provider(Provider::DEEPGRAM)->queue(['user_id' => 1, 'tenant_id' => 5])->synthesize('Test text');
 
         // Assert: Job was queued with context
         Queue::assertPushed(Droath\Vocalize\Jobs\SynthesizeTextJob::class, function ($job) {

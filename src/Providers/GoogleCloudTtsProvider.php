@@ -6,6 +6,7 @@ namespace Droath\Vocalize\Providers;
 
 use Exception;
 use Illuminate\Support\Str;
+use Droath\Vocalize\Enums\Provider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Storage;
@@ -69,7 +70,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
         if (mb_strlen($text) > self::CHARACTER_LIMIT) {
             throw new ProviderException(
                 message: 'Character limit exceeded. Maximum '.self::CHARACTER_LIMIT.' characters allowed.',
-                provider: $this->getName(),
+                provider: $this->getName()->value,
                 context: [
                     'text_length' => mb_strlen($text),
                     'limit' => self::CHARACTER_LIMIT,
@@ -105,7 +106,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
             if (! $response->isSuccessful()) {
                 throw new ProviderException(
                     message: 'Google Cloud TTS API request failed: '.$response->getBody(),
-                    provider: $this->getName(),
+                    provider: $this->getName()->value,
                     context: [
                         'status_code' => $response->getStatusCode(),
                         'response' => $response->getBody(),
@@ -118,7 +119,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
             if (! isset($responseData['audioContent'])) {
                 throw new ProviderException(
                     message: 'Invalid API response: missing audioContent field',
-                    provider: $this->getName(),
+                    provider: $this->getName()->value,
                     context: [
                         'response' => $response->getBody(),
                     ]
@@ -130,7 +131,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
             if ($audioData === false) {
                 throw new ProviderException(
                     message: 'Failed to decode audio content from API response',
-                    provider: $this->getName(),
+                    provider: $this->getName()->value,
                     context: []
                 );
             }
@@ -146,7 +147,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
         } catch (Exception $e) {
             throw new ProviderException(
                 message: 'Failed to synthesize text: '.$e->getMessage(),
-                provider: $this->getName(),
+                provider: $this->getName()->value,
                 context: [
                     'error' => $e->getMessage(),
                 ],
@@ -189,11 +190,19 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
     /**
      * Get the provider name
      *
-     * @return string The provider identifier 'google'
+     * Returns the Provider enum case for Google Cloud TTS, providing type-safe
+     * provider identification throughout the application.
+     *
+     * @return Provider The provider enum (Provider::GOOGLE)
+     *
+     * @example
+     * $provider = $google->getName();
+     * // Returns: Provider::GOOGLE
+     * // Access backing value: $provider->value === 'google'
      */
-    public function getName(): string
+    public function getName(): Provider
     {
-        return 'google';
+        return Provider::GOOGLE;
     }
 
     /**
@@ -218,7 +227,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
             if (! $response->isSuccessful()) {
                 throw new ProviderException(
                     message: 'Failed to fetch voices from Google Cloud TTS API',
-                    provider: $this->getName(),
+                    provider: $this->getName()->value,
                     context: [
                         'status_code' => $response->getStatusCode(),
                         'response' => $response->getBody(),
@@ -234,7 +243,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
         } catch (Exception $e) {
             throw new ProviderException(
                 message: 'Failed to fetch voices: '.$e->getMessage(),
-                provider: $this->getName(),
+                provider: $this->getName()->value,
                 context: [
                     'error' => $e->getMessage(),
                 ],
@@ -264,7 +273,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
         if (empty($credentialsPath)) {
             throw new ProviderException(
                 message: 'Google Cloud credentials path not configured',
-                provider: $this->getName(),
+                provider: $this->getName()->value,
                 context: [
                     'config_key' => 'vocalize.providers.google.credentials',
                 ]
@@ -274,7 +283,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
         if (! file_exists($credentialsPath)) {
             throw new ProviderException(
                 message: 'Google Cloud credentials file not found',
-                provider: $this->getName(),
+                provider: $this->getName()->value,
                 context: [
                     'path' => $credentialsPath,
                 ]
@@ -287,7 +296,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
         if (! isset($credentials['client_email'], $credentials['private_key'])) {
             throw new ProviderException(
                 message: 'Invalid Google Cloud credentials file format',
-                provider: $this->getName(),
+                provider: $this->getName()->value,
                 context: [
                     'path' => $credentialsPath,
                 ]
@@ -337,7 +346,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
         if (! $tokenResponse->isSuccessful()) {
             throw new ProviderException(
                 message: 'Failed to obtain Google Cloud access token',
-                provider: $this->getName(),
+                provider: $this->getName()->value,
                 context: [
                     'status_code' => $tokenResponse->getStatusCode(),
                     'response' => $tokenResponse->getBody(),
@@ -350,7 +359,7 @@ class GoogleCloudTtsProvider implements TextToSpeechProvider
         if (! isset($tokenData['access_token'])) {
             throw new ProviderException(
                 message: 'Invalid token response from Google OAuth2',
-                provider: $this->getName(),
+                provider: $this->getName()->value,
                 context: [
                     'response' => $tokenResponse->getBody(),
                 ]

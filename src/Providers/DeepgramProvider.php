@@ -6,6 +6,7 @@ namespace Droath\Vocalize\Providers;
 
 use Exception;
 use Illuminate\Support\Str;
+use Droath\Vocalize\Enums\Provider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Storage;
@@ -79,7 +80,7 @@ class DeepgramProvider implements TextToSpeechProvider
                 if ($response->getStatusCode() === 413) {
                     throw new ProviderException(
                         message: 'Character limit exceeded. Maximum '.self::CHARACTER_LIMIT.' characters allowed.',
-                        provider: $this->getName(),
+                        provider: $this->getName()->value,
                         context: [
                             'text_length' => mb_strlen($text),
                             'limit' => self::CHARACTER_LIMIT,
@@ -90,7 +91,7 @@ class DeepgramProvider implements TextToSpeechProvider
 
                 throw new ProviderException(
                     message: 'Deepgram API request failed: '.$response->getBody(),
-                    provider: $this->getName(),
+                    provider: $this->getName()->value,
                     context: [
                         'status_code' => $response->getStatusCode(),
                         'response' => $response->getBody(),
@@ -110,7 +111,7 @@ class DeepgramProvider implements TextToSpeechProvider
         } catch (Exception $e) {
             throw new ProviderException(
                 message: 'Failed to synthesize text: '.$e->getMessage(),
-                provider: $this->getName(),
+                provider: $this->getName()->value,
                 context: [
                     'error' => $e->getMessage(),
                 ],
@@ -153,11 +154,19 @@ class DeepgramProvider implements TextToSpeechProvider
     /**
      * Get the provider name
      *
-     * @return string The provider identifier 'deepgram'
+     * Returns the Provider enum case for Deepgram, providing type-safe
+     * provider identification throughout the application.
+     *
+     * @return Provider The provider enum (Provider::DEEPGRAM)
+     *
+     * @example
+     * $provider = $deepgram->getName();
+     * // Returns: Provider::DEEPGRAM
+     * // Access backing value: $provider->value === 'deepgram'
      */
-    public function getName(): string
+    public function getName(): Provider
     {
-        return 'deepgram';
+        return Provider::DEEPGRAM;
     }
 
     /**
@@ -187,7 +196,7 @@ class DeepgramProvider implements TextToSpeechProvider
             if (! $response->isSuccessful()) {
                 throw new ProviderException(
                     message: 'Failed to fetch models from Deepgram API',
-                    provider: $this->getName(),
+                    provider: $this->getName()->value,
                     context: [
                         'status_code' => $response->getStatusCode(),
                         'response' => $response->getBody(),
@@ -205,7 +214,7 @@ class DeepgramProvider implements TextToSpeechProvider
         } catch (Exception $e) {
             throw new ProviderException(
                 message: 'Failed to fetch voices: '.$e->getMessage(),
-                provider: $this->getName(),
+                provider: $this->getName()->value,
                 context: [
                     'error' => $e->getMessage(),
                 ],

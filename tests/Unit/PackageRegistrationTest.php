@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Droath\Vocalize\Facades\Vocalize;
 use Droath\Vocalize\Services\TextToSpeechService;
 
 test('config file publishes correctly', function () {
@@ -16,15 +15,12 @@ test('config file publishes correctly', function () {
         ->and(config('vocalize.providers.google'))->toBeArray();
 });
 
-test('service provider registers bindings', function () {
-    expect(app()->bound(TextToSpeechService::class))->toBeTrue()
-        ->and(app(TextToSpeechService::class))->toBeInstanceOf(TextToSpeechService::class);
-});
-
-test('facade accessor returns correct service', function () {
-    $service = Vocalize::getFacadeRoot();
-
-    expect($service)->toBeInstanceOf(TextToSpeechService::class);
+test('service provider registers required bindings', function () {
+    // Only HttpClient, ChunkingService, and QuotaService should be bound
+    // TextToSpeechService is NOT auto-bound, must be created explicitly with a provider
+    expect(app()->bound(Droath\Vocalize\Contracts\HttpClient::class))->toBeTrue()
+        ->and(app()->bound(Droath\Vocalize\Services\ChunkingService::class))->toBeTrue()
+        ->and(app()->bound(Droath\Vocalize\Services\QuotaService::class))->toBeTrue();
 });
 
 test('config has all required keys', function () {
